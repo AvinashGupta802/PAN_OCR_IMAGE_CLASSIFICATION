@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PAN OCR Prototype</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Field verification prototype</p>
+          <h1>PAN and Asset Review</h1>
+        </div>
+        <span class="status-pill" id="appStatus">Local</span>
+      </header>
+
+      <section class="panel">
+        <div class="section-head">
+          <span class="step">1</span>
+          <h2>Customer</h2>
+        </div>
+        <label>
+          Mobile number
+          <input id="mobileNumber" inputmode="tel" autocomplete="tel" placeholder="Enter mobile number" />
+        </label>
+        <label class="check-row">
+          <input id="consent" type="checkbox" />
+          <span>I have consent to upload images for this prototype assessment.</span>
+        </label>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <span class="step">2</span>
+          <h2>PAN OCR</h2>
+        </div>
+        <div class="grid two">
+          <label class="file-box">
+            <span>PAN front image</span>
+            <input id="panFront" type="file" accept="image/*,application/pdf" />
+          </label>
+          <label class="file-box">
+            <span>PAN back image</span>
+            <input id="panBack" type="file" accept="image/*,application/pdf" />
+          </label>
+        </div>
+        <div class="upload-row">
+          <label class="file-box">
+            <span>Single combined image or PDF</span>
+            <input id="panCombined" type="file" accept="image/*,application/pdf" multiple />
+          </label>
+          <button id="extractPan" type="button">Extract</button>
+        </div>
+        <div class="grid two">
+          <label>PAN number <input id="panNumber" autocomplete="off" /></label>
+          <label>Date of birth <input id="dateOfBirth" autocomplete="bday" /></label>
+          <label>Full name <input id="fullName" autocomplete="name" /></label>
+          <label>Father's name <input id="fatherName" /></label>
+        </div>
+        <p class="hint" id="panStatus">Images are processed temporarily and deleted after extraction.</p>
+        <details class="debug-panel">
+          <summary>PAN API response</summary>
+          <pre id="panApiResponse">{}</pre>
+        </details>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <span class="step">3</span>
+          <h2>Asset Assessment</h2>
+        </div>
+        <div class="grid two">
+          <label class="file-box">
+            <span>House images</span>
+            <input id="houseImages" type="file" accept="image/*" multiple />
+          </label>
+          <label class="file-box">
+            <span>Shop images</span>
+            <input id="shopImages" type="file" accept="image/*" multiple />
+          </label>
+          <label class="file-box">
+            <span>Vehicle images</span>
+            <input id="vehicleImages" type="file" accept="image/*" multiple />
+          </label>
+          <label class="file-box">
+            <span>Other asset images</span>
+            <input id="otherImages" type="file" accept="image/*" multiple />
+          </label>
+        </div>
+        <div class="action-row">
+          <button id="assessAsset" type="button">Assess</button>
+        </div>
+        <div class="result-box">
+          <div>
+            <p class="label">Overall category</p>
+            <strong id="overallAssetCategory">Not assessed</strong>
+          </div>
+          <div>
+            <p class="label">Overall confidence</p>
+            <strong id="overallAssetConfidence">-</strong>
+          </div>
+        </div>
+        <p class="hint" id="overallAssetReason">AI output is a review aid and should be manually confirmed.</p>
+        <div id="categoryAssessments" class="category-grid"></div>
+        <details class="debug-panel">
+          <summary>Asset API response</summary>
+          <pre id="assetApiResponse">{}</pre>
+        </details>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <span class="step">4</span>
+          <h2>Submit Review</h2>
+        </div>
+        <label>
+          Feedback or correction notes
+          <textarea id="reviewerFeedback" rows="4" placeholder="Add tester feedback or manual correction notes"></textarea>
+        </label>
+        <button id="saveSubmission" class="primary" type="button">Save submission</button>
+        <p class="hint" id="saveStatus">No images are saved with the submission.</p>
+      </section>
+
+      <section class="panel">
+        <div class="section-head split-head">
+          <div>
+            <span class="step">5</span>
+            <h2>Recent Submissions</h2>
+          </div>
+          <button id="loadSubmissions" type="button">Refresh</button>
+        </div>
+        <div id="submissionsList" class="submission-list"></div>
+        <p class="hint" id="submissionsStatus">Saved records are retrieved from local SQLite. PAN and mobile are masked in this list.</p>
+      </section>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

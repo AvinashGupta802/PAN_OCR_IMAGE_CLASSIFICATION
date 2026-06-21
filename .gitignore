@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.env
+config.env
+app/config.env
+app/data/*.sqlite3
+app/tmp_uploads/*
+!app/data/.gitkeep
+!app/tmp_uploads/.gitkeep
