@@ -82,6 +82,10 @@ def init_db() -> None:
                 overall_asset_category TEXT,
                 overall_asset_confidence TEXT,
                 overall_asset_reason TEXT,
+                pan_confirmation_status TEXT,
+                asset_confirmation_status TEXT,
+                final_reviewer_category TEXT,
+                final_reviewer_reason TEXT,
                 reviewer_feedback TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
             )
@@ -94,6 +98,10 @@ def init_db() -> None:
             "overall_asset_category": "TEXT",
             "overall_asset_confidence": "TEXT",
             "overall_asset_reason": "TEXT",
+            "pan_confirmation_status": "TEXT",
+            "asset_confirmation_status": "TEXT",
+            "final_reviewer_category": "TEXT",
+            "final_reviewer_reason": "TEXT",
         }
         for column, column_type in migrations.items():
             if column not in existing:
@@ -284,6 +292,10 @@ def aggregate_asset_results(asset_type: str, results: list[dict]) -> dict:
             "category": "Unclear / needs manual review",
             "confidence": "Low",
             "observations": [],
+            "detected_assets": [],
+            "condition": "",
+            "quality_indicators": [],
+            "uncertainties": [],
             "reason": "No images were provided for this category.",
             "status": "empty",
             "image_count": 0,
@@ -292,20 +304,42 @@ def aggregate_asset_results(asset_type: str, results: list[dict]) -> dict:
 
     best = max(results, key=lambda item: capacity_rank(item.get("category", "")))
     observations: list[str] = []
+    detected_assets: list[str] = []
+    quality_indicators: list[str] = []
+    uncertainties: list[str] = []
     for index, result in enumerate(results, start=1):
         for observation in result.get("observations", []):
             observations.append(f"Image {index}: {observation}")
+        detected_assets.extend(result.get("detected_assets", []))
+        quality_indicators.extend(result.get("quality_indicators", []))
+        uncertainties.extend(result.get("uncertainties", []))
 
     return {
         "asset_type": asset_type,
         "category": best.get("category", "Unclear / needs manual review"),
         "confidence": min((result.get("confidence", "Low") for result in results), key=confidence_rank),
         "observations": observations[:8],
+        "detected_assets": unique_strings(detected_assets)[:8],
+        "condition": best.get("condition", ""),
+        "quality_indicators": unique_strings(quality_indicators)[:8],
+        "uncertainties": unique_strings(uncertainties)[:8],
         "reason": f"Assessment based on {len(results)} {asset_type} image(s). {best.get('reason', '')}".strip(),
         "status": "success" if any(result.get("status") == "success" for result in results) else results[0].get("status", "success"),
         "image_count": len(results),
         "items": results,
     }
+
+
+def unique_strings(values: list[str]) -> list[str]:
+    seen = set()
+    output = []
+    for value in values:
+        cleaned = str(value).strip()
+        key = cleaned.lower()
+        if cleaned and key not in seen:
+            seen.add(key)
+            output.append(cleaned)
+    return output
 
 
 def aggregate_overall_assessment(categories: dict[str, dict]) -> dict:
@@ -409,8 +443,13 @@ class VisionProvider:
 class MockVisionProvider(VisionProvider):
     def assess_asset(self, image_path: Path, asset_type: str) -> dict:
         return {
+            "asset_type": asset_type,
             "category": "Unclear / needs manual review",
             "confidence": "Low",
+            "detected_assets": [f"Mock {asset_type or 'asset'} image"],
+            "condition": "Not assessed",
+            "quality_indicators": [],
+            "uncertainties": ["No live vision provider is configured."],
             "observations": [
                 f"Mock assessment for {asset_type or 'asset'} image.",
                 "Configure VISION_PROVIDER=gemini for real image assessment.",
@@ -438,7 +477,12 @@ class GeminiVisionProvider(VisionProvider):
         prompt = (
             "Analyze only visible assets in these image(s) for a prototype field-verification tool. "
             "Do not infer identity, caste, religion, gender, exact income, or loan approval. "
-            "Return only JSON with keys category, confidence, observations, reason. "
+            "Do not use people's appearance or protected attributes. "
+            "Return only JSON with keys asset_type, image_count, detected_assets, condition, "
+            "quality_indicators, uncertainties, observations, category, confidence, reason. "
+            "detected_assets, quality_indicators, uncertainties, and observations must be arrays of short strings. "
+            "condition should be a short phrase like poor, average, good, premium, mixed, or unclear. "
+            "confidence must be Low, Medium, or High. "
             "category must be one of: Basic visible capacity, Moderate visible capacity, "
             "Strong visible capacity, Unclear / needs manual review. "
             f"Declared asset type: {asset_type or 'unknown'}."
@@ -476,12 +520,16 @@ class GeminiVisionProvider(VisionProvider):
         data = json.loads(text)
         return {
             "asset_type": asset_type,
+            "image_count": len(image_paths),
+            "detected_assets": data.get("detected_assets", []),
+            "condition": data.get("condition", ""),
+            "quality_indicators": data.get("quality_indicators", []),
+            "uncertainties": data.get("uncertainties", []),
             "category": data.get("category", "Unclear / needs manual review"),
             "confidence": data.get("confidence", "Low"),
             "observations": data.get("observations", []),
             "reason": data.get("reason", ""),
             "status": "success",
-            "image_count": len(image_paths),
             "items": [],
         }
 
@@ -627,8 +675,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     asset_category, asset_confidence, asset_observations,
                     asset_reason, asset_status, asset_assessments,
                     overall_asset_category, overall_asset_confidence, overall_asset_reason,
+                    pan_confirmation_status, asset_confirmation_status,
+                    final_reviewer_category, final_reviewer_reason,
                     reviewer_feedback
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     submission_id,
@@ -651,6 +701,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     payload.get("overall_asset_category", ""),
                     payload.get("overall_asset_confidence", ""),
                     payload.get("overall_asset_reason", ""),
+                    payload.get("pan_confirmation_status", ""),
+                    payload.get("asset_confirmation_status", ""),
+                    payload.get("final_reviewer_category", ""),
+                    payload.get("final_reviewer_reason", ""),
                     payload.get("reviewer_feedback", ""),
                 ),
             )

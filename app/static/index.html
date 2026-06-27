@@ -3,23 +3,36 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>PAN OCR Prototype</title>
+    <title>CredLens Prototype</title>
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
     <main class="shell">
-      <header class="topbar">
+      <header class="topbar hero">
         <div>
-          <p class="eyebrow">Field verification prototype</p>
-          <h1>PAN and Asset Review</h1>
+          <p class="eyebrow">Local field verification prototype</p>
+          <h1>CredLens</h1>
+          <p class="hero-copy">Smart KYC extraction and visible asset capacity review.</p>
         </div>
-        <span class="status-pill" id="appStatus">Local</span>
+        <div class="status-stack" aria-label="Prototype status">
+          <span class="status-pill" id="appStatus">Local Prototype</span>
+          <span class="status-pill quiet">Images not stored</span>
+          <span class="status-pill quiet">AI assisted</span>
+        </div>
       </header>
 
-      <section class="panel">
+      <nav class="progress-strip" aria-label="Workflow">
+        <button class="progress-link active" type="button" data-target="customerSection">Customer</button>
+        <button class="progress-link" type="button" data-target="identitySection">Identity</button>
+        <button class="progress-link" type="button" data-target="assetsSection">Assets</button>
+        <button class="progress-link" type="button" data-target="confirmSection">Confirm</button>
+        <button class="progress-link" type="button" data-target="historySection">History</button>
+      </nav>
+
+      <section class="panel workflow-section" id="customerSection">
         <div class="section-head">
           <span class="step">1</span>
-          <h2>Customer</h2>
+          <h2>Customer Start</h2>
         </div>
         <label>
           Mobile number
@@ -31,10 +44,10 @@
         </label>
       </section>
 
-      <section class="panel">
+      <section class="panel workflow-section" id="identitySection">
         <div class="section-head">
           <span class="step">2</span>
-          <h2>PAN OCR</h2>
+          <h2>Identity Review</h2>
         </div>
         <div class="grid two">
           <label class="file-box">
@@ -51,7 +64,7 @@
             <span>Single combined image or PDF</span>
             <input id="panCombined" type="file" accept="image/*,application/pdf" multiple />
           </label>
-          <button id="extractPan" type="button">Extract</button>
+          <button id="extractPan" type="button">Extract Details</button>
         </div>
         <div class="grid two">
           <label>PAN number <input id="panNumber" autocomplete="off" /></label>
@@ -59,17 +72,25 @@
           <label>Full name <input id="fullName" autocomplete="name" /></label>
           <label>Father's name <input id="fatherName" /></label>
         </div>
-        <p class="hint" id="panStatus">Images are processed temporarily and deleted after extraction.</p>
+        <div class="confirmation-box">
+          <p class="label">Customer confirmation</p>
+          <div class="segmented" role="group" aria-label="PAN confirmation">
+            <label><input type="radio" name="panConfirmation" value="confirmed" /> Looks correct</label>
+            <label><input type="radio" name="panConfirmation" value="edited" /> Edited by customer</label>
+            <label><input type="radio" name="panConfirmation" value="manual_review" /> Needs review</label>
+          </div>
+        </div>
+        <p class="hint" id="panStatus">Identity images are processed temporarily and deleted after extraction.</p>
         <details class="debug-panel">
-          <summary>PAN API response</summary>
+          <summary>Developer details: PAN API response</summary>
           <pre id="panApiResponse">{}</pre>
         </details>
       </section>
 
-      <section class="panel">
+      <section class="panel workflow-section" id="assetsSection">
         <div class="section-head">
           <span class="step">3</span>
-          <h2>Asset Assessment</h2>
+          <h2>Visible Asset Assessment</h2>
         </div>
         <div class="grid two">
           <label class="file-box">
@@ -90,7 +111,7 @@
           </label>
         </div>
         <div class="action-row">
-          <button id="assessAsset" type="button">Assess</button>
+          <button id="assessAsset" type="button">Run Assessment</button>
         </div>
         <div class="result-box">
           <div>
@@ -104,30 +125,54 @@
         </div>
         <p class="hint" id="overallAssetReason">AI output is a review aid and should be manually confirmed.</p>
         <div id="categoryAssessments" class="category-grid"></div>
+        <div class="confirmation-box">
+          <p class="label">Customer / reviewer confirmation</p>
+          <div class="segmented" role="group" aria-label="Asset assessment confirmation">
+            <label><input type="radio" name="assetConfirmation" value="agree" /> Agree</label>
+            <label><input type="radio" name="assetConfirmation" value="disagree" /> Disagree</label>
+            <label><input type="radio" name="assetConfirmation" value="manual_review" /> Manual review</label>
+          </div>
+          <div class="grid two review-grid">
+            <label>
+              Final reviewer category
+              <select id="finalReviewerCategory">
+                <option value="">Use AI suggestion</option>
+                <option value="Basic visible capacity">Basic visible capacity</option>
+                <option value="Moderate visible capacity">Moderate visible capacity</option>
+                <option value="Strong visible capacity">Strong visible capacity</option>
+                <option value="Unclear / needs manual review">Unclear / needs manual review</option>
+              </select>
+            </label>
+            <label>
+              Override reason
+              <input id="finalReviewerReason" placeholder="Optional reason for override" />
+            </label>
+          </div>
+        </div>
         <details class="debug-panel">
-          <summary>Asset API response</summary>
+          <summary>Developer details: Asset API response</summary>
           <pre id="assetApiResponse">{}</pre>
         </details>
       </section>
 
-      <section class="panel">
+      <section class="panel workflow-section" id="confirmSection">
         <div class="section-head">
           <span class="step">4</span>
-          <h2>Submit Review</h2>
+          <h2>Confirm Profile</h2>
         </div>
         <label>
           Feedback or correction notes
           <textarea id="reviewerFeedback" rows="4" placeholder="Add tester feedback or manual correction notes"></textarea>
         </label>
-        <button id="saveSubmission" class="primary" type="button">Save submission</button>
+        <button id="saveSubmission" class="primary" type="button">Save Confirmed Profile</button>
         <p class="hint" id="saveStatus">No images are saved with the submission.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel workflow-section" id="historySection">
         <div class="section-head split-head">
           <div>
             <span class="step">5</span>
-            <h2>Recent Submissions</h2>
+            <h2>Review History</h2>
           </div>
           <button id="loadSubmissions" type="button">Refresh</button>
         </div>

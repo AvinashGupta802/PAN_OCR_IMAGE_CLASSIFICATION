@@ -12,6 +12,12 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+function selectedRadio(name) {
+  const checked = document.querySelector(`input[name="${name}"]:checked`);
+  return checked ? checked.value : "";
+}
 
 function setBusy(button, busy, text) {
   button.disabled = busy;
@@ -77,7 +83,7 @@ $("extractPan").addEventListener("click", async () => {
     showJson("panApiResponse", { error: error.message });
     setMessage("panStatus", error.message, true);
   } finally {
-    setBusy(button, false, "Extract");
+    setBusy(button, false, "Extract Details");
   }
 });
 
@@ -118,12 +124,14 @@ $("assessAsset").addEventListener("click", async () => {
     showJson("assetApiResponse", { error: error.message });
     setMessage("overallAssetReason", error.message, true);
   } finally {
-    setBusy(button, false, "Assess");
+    setBusy(button, false, "Run Assessment");
   }
 });
 
 function renderAssetAssessment() {
-  $("overallAssetCategory").textContent = state.overallAsset.category || "Unclear / needs manual review";
+  const finalCategory = $("finalReviewerCategory").value;
+  $("overallAssetCategory").textContent =
+    finalCategory || state.overallAsset.category || "Unclear / needs manual review";
   $("overallAssetConfidence").textContent = state.overallAsset.confidence || "Low";
   $("overallAssetReason").textContent = state.overallAsset.reason || "Manual confirmation recommended.";
   $("overallAssetReason").classList.remove("error");
@@ -137,6 +145,9 @@ function renderAssetAssessment() {
 
     const article = document.createElement("article");
     article.className = "category-card";
+    const detectedAssets = Array.isArray(assessment.detected_assets) ? assessment.detected_assets : [];
+    const indicators = Array.isArray(assessment.quality_indicators) ? assessment.quality_indicators : [];
+    const uncertainties = Array.isArray(assessment.uncertainties) ? assessment.uncertainties : [];
     const observations = Array.isArray(assessment.observations) ? assessment.observations : [];
     article.innerHTML = `
       <div class="category-card-head">
@@ -146,18 +157,67 @@ function renderAssetAssessment() {
         </div>
         <span>${assessment.confidence || "Low"}</span>
       </div>
+      <div class="mini-facts">
+        <span>${assessment.image_count || 0} image(s)</span>
+        <span>${assessment.condition || "Condition unclear"}</span>
+      </div>
       <p class="hint">${assessment.reason || ""}</p>
-      <ul class="observations"></ul>
+      ${renderListBlock("Detected", detectedAssets)}
+      ${renderListBlock("Indicators", indicators)}
+      ${renderListBlock("Uncertainties", uncertainties)}
+      ${renderListBlock("Observations", observations)}
     `;
-    const list = article.querySelector("ul");
-    for (const observation of observations) {
-      const item = document.createElement("li");
-      item.textContent = observation;
-      list.appendChild(item);
-    }
     container.appendChild(article);
   }
 }
+
+function renderListBlock(title, values) {
+  if (!values.length) return "";
+  const items = values.map((value) => `<li>${escapeHtml(value)}</li>`).join("");
+  return `<div class="detail-list"><p class="label">${title}</p><ul>${items}</ul></div>`;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+const progressLinks = $$(".progress-link");
+const workflowSections = $$(".workflow-section");
+
+for (const link of progressLinks) {
+  link.addEventListener("click", () => {
+    const target = $(link.dataset.target);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    setActiveWorkflowLink(link.dataset.target);
+  });
+}
+
+function setActiveWorkflowLink(sectionId) {
+  for (const link of progressLinks) {
+    link.classList.toggle("active", link.dataset.target === sectionId);
+  }
+}
+
+if ("IntersectionObserver" in window) {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setActiveWorkflowLink(visible.target.id);
+    },
+    { rootMargin: "-20% 0px -60% 0px", threshold: [0.2, 0.5, 0.8] }
+  );
+  for (const section of workflowSections) observer.observe(section);
+}
+
+$("finalReviewerCategory").addEventListener("change", renderAssetAssessment);
 
 $("saveSubmission").addEventListener("click", async () => {
   if (!$("mobileNumber").value.trim()) {
@@ -179,16 +239,20 @@ $("saveSubmission").addEventListener("click", async () => {
     pan_confidence: state.panConfidence,
     pan_status: state.panStatus,
     pan_sources: state.panSources,
+    pan_confirmation_status: selectedRadio("panConfirmation"),
     asset_type: "multiple",
-    asset_category: state.overallAsset.category,
+    asset_category: $("finalReviewerCategory").value || state.overallAsset.category,
     asset_confidence: state.overallAsset.confidence,
     asset_observations: Object.values(state.assetAssessments).flatMap((assessment) => assessment.observations || []),
     asset_reason: state.overallAsset.reason,
     asset_status: state.assetStatus,
     asset_assessments: state.assetAssessments,
-    overall_asset_category: state.overallAsset.category,
+    overall_asset_category: $("finalReviewerCategory").value || state.overallAsset.category,
     overall_asset_confidence: state.overallAsset.confidence,
     overall_asset_reason: state.overallAsset.reason,
+    asset_confirmation_status: selectedRadio("assetConfirmation"),
+    final_reviewer_category: $("finalReviewerCategory").value,
+    final_reviewer_reason: $("finalReviewerReason").value.trim(),
     reviewer_feedback: $("reviewerFeedback").value.trim(),
   };
 
@@ -208,7 +272,7 @@ $("saveSubmission").addEventListener("click", async () => {
   } catch (error) {
     setMessage("saveStatus", error.message, true);
   } finally {
-    setBusy(button, false, "Save submission");
+    setBusy(button, false, "Save Confirmed Profile");
   }
 });
 
@@ -253,13 +317,14 @@ function renderSubmissions(submissions) {
           <strong>${submission.full_name || "Unnamed customer"}</strong>
           <p class="hint">${submission.created_at || ""}</p>
         </div>
-        <span>${submission.overall_asset_category || submission.asset_category || "Not assessed"}</span>
+        <span>${submission.final_reviewer_category || submission.overall_asset_category || submission.asset_category || "Not assessed"}</span>
       </div>
       <div class="submission-meta">
         <span>Mobile: ${submission.mobile_number_masked || "-"}</span>
         <span>PAN: ${submission.pan_number_masked || "-"}</span>
         <span>DOB: ${submission.date_of_birth || "-"}</span>
       </div>
+      <p class="hint">PAN confirmation: ${submission.pan_confirmation_status || "-"} | Asset confirmation: ${submission.asset_confirmation_status || "-"}</p>
       <p class="hint">${submission.overall_asset_reason || submission.asset_reason || ""}</p>
       <p class="hint">${categories}</p>
     `;
